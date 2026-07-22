@@ -9,8 +9,9 @@ import logging
 from collections.abc import AsyncIterator
 
 import click
-import mcp.types as types
+import mcp_types as types
 from mcp.server.lowlevel import Server
+from mcp.server.context import ServerRequestContext
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from starlette.applications import Starlette
 from starlette.routing import Mount
@@ -53,86 +54,80 @@ def main(
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
 
-    app = Server("mcp-streamable-http-stateless-demo")
-
-    @app.call_tool()
-    async def call_tool(
-        name: str, arguments: dict
-    ) -> list[types.TextContent | types.ImageContent | types.EmbeddedResource]:
-        """Handle tool calls for math operations.
-
-        Args:
-            name: Name of the tool to call.
-            arguments: Dictionary of arguments for the tool.
-
-        Returns:
-            List of content objects with the tool result.
-
-        Raises:
-            ValueError: If the tool name is not recognized.
-        """
+    async def handle_call_tool(
+        ctx: ServerRequestContext,
+        params: types.CallToolRequestParams,
+    ) -> types.CallToolResult:
+        name = params.name
+        arguments = params.arguments or {}
         if name == "add":
-            return [
+            content = [
                 types.TextContent(
                     type="text",
-                    text=str(arguments["a"] + arguments["b"])
+                    text=str(arguments["a"] + arguments["b"]),
                 )
             ]
         elif name == "multiply":
-            return [
+            content = [
                 types.TextContent(
                     type="text",
-                    text=str(arguments["a"] * arguments["b"])
+                    text=str(arguments["a"] * arguments["b"]),
                 )
             ]
         else:
             raise ValueError(f"Tool {name} not found")
+        return types.CallToolResult(content=content)
 
-    @app.list_tools()
-    async def list_tools() -> list[types.Tool]:
-        """List all available tools provided by this server.
-
-        Returns:
-            List of tool definitions for add and multiply operations.
-        """
-        return [
-            types.Tool(
-                name="add",
-                description="Adds two numbers",
-                inputSchema={
-                    "type": "object",
-                    "required": ["a", "b"],
-                    "properties": {
-                        "a": {
-                            "type": "number",
-                            "description": "First number to add",
-                        },
-                        "b": {
-                            "type": "number",
-                            "description": "Second number to add",
+    async def handle_list_tools(
+        ctx: ServerRequestContext,
+        params: types.PaginatedRequestParams | None,
+    ) -> types.ListToolsResult:
+        return types.ListToolsResult(
+            tools=[
+                types.Tool(
+                    name="add",
+                    description="Adds two numbers",
+                    input_schema={
+                        "type": "object",
+                        "required": ["a", "b"],
+                        "properties": {
+                            "a": {
+                                "type": "number",
+                                "description": "First number to add",
+                            },
+                            "b": {
+                                "type": "number",
+                                "description": "Second number to add",
+                            },
                         },
                     },
-                },
-            ),
-            types.Tool(
-                name="multiply",
-                description="Multiplies two numbers",
-                inputSchema={
-                    "type": "object",
-                    "required": ["a", "b"],
-                    "properties": {
-                        "a": {
-                            "type": "number",
-                            "description": "First number to multiply",
-                        },
-                        "b": {
-                            "type": "number",
-                            "description": "Second number to multiply",
+                ),
+                types.Tool(
+                    name="multiply",
+                    description="Multiplies two numbers",
+                    input_schema={
+                        "type": "object",
+                        "required": ["a", "b"],
+                        "properties": {
+                            "a": {
+                                "type": "number",
+                                "description": "First number to multiply",
+                            },
+                            "b": {
+                                "type": "number",
+                                "description": "Second number to multiply",
+                            },
                         },
                     },
-                },
-            )
-        ]
+                ),
+            ]
+        )
+
+    app = Server(
+        "mcp-streamable-http-stateless-demo",
+        on_list_tools=handle_list_tools,
+        on_call_tool=handle_call_tool,
+    )
 
     # Create the session manager with true stateless mode
     session_manager = StreamableHTTPSessionManager(

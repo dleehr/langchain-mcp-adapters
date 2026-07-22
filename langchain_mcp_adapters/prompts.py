@@ -8,7 +8,7 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage
 from mcp import ClientSession
-from mcp.types import PromptMessage
+from mcp_types import PromptMessage
 
 
 def convert_mcp_prompt_message_to_langchain_message(

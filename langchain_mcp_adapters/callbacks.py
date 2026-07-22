@@ -3,17 +3,17 @@
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
+from mcp.client.context import ClientRequestContext as MCPRequestContext
 from mcp.client.session import ElicitationFnT as MCPElicitationFnT
 from mcp.client.session import LoggingFnT as MCPLoggingFnT
-from mcp.shared.context import RequestContext as MCPRequestContext
 from mcp.shared.session import ProgressFnT as MCPProgressFnT
-from mcp.types import (
+from mcp_types import (
     ElicitRequestParams as MCPElicitRequestParams,
 )
-from mcp.types import (
+from mcp_types import (
     ElicitResult as MCPElicitResult,
 )
-from mcp.types import (
+from mcp_types import (
     LoggingMessageNotificationParams as MCPLoggingMessageNotificationParams,
 )
 

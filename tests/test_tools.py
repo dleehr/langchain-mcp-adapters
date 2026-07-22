@@ -3,7 +3,7 @@ from collections.abc import Callable, Sequence
 from typing import Annotated, Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import httpx
+import httpx2
 import pytest
 from langchain_core.callbacks import CallbackManagerForToolRun
 from langchain_core.language_models import LanguageModelInput
@@ -11,8 +11,8 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool, InjectedToolArg, ToolException, tool
-from mcp.server import FastMCP
-from mcp.types import (
+from mcp.server import MCPServer
+from mcp_types import (
     AudioContent,
     BlobResourceContents,
     CallToolResult,
@@ -23,7 +23,7 @@ from mcp.types import (
     TextResourceContents,
     ToolAnnotations,
 )
-from mcp.types import Tool as MCPTool
+from mcp_types import Tool as MCPTool
 from pydantic import BaseModel
 
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -40,7 +40,7 @@ from tests.utils import IsLangChainID, run_streamable_http
 
 def test_convert_empty_text_content():
     # Test with a single text content
-    result = CallToolResult(content=[], isError=False)
+    result = CallToolResult(content=[], is_error=False)
 
     content, artifact = _convert_call_tool_result(result)
 
@@ -51,7 +51,7 @@ def test_convert_empty_text_content():
 def test_convert_single_text_content():
     # Test with a single text content
     result = CallToolResult(
-        content=[TextContent(type="text", text="test result")], isError=False
+        content=[TextContent(type="text", text="test result")], is_error=False
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -67,7 +67,7 @@ def test_convert_multiple_text_contents():
             TextContent(type="text", text="result 1"),
             TextContent(type="text", text="result 2"),
         ],
-        isError=False,
+        is_error=False,
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -81,11 +81,11 @@ def test_convert_multiple_text_contents():
 
 def test_convert_with_non_text_content():
     # Test with non-text content (now converted to LangChain content blocks)
-    image_content = ImageContent(type="image", mimeType="image/png", data="base64data")
+    image_content = ImageContent(type="image", mime_type="image/png", data="base64data")
     resource_content = EmbeddedResource(
         type="resource",
         resource=TextResourceContents(
-            uri="resource://test", mimeType="text/plain", text="hi"
+            uri="resource://test", mime_type="text/plain", text="hi"
         ),
     )
 
@@ -95,7 +95,7 @@ def test_convert_with_non_text_content():
             image_content,
             resource_content,
         ],
-        isError=False,
+        is_error=False,
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -122,7 +122,7 @@ def test_convert_with_non_text_content():
 def test_convert_with_error():
     # Test with error
     result = CallToolResult(
-        content=[TextContent(type="text", text="error message")], isError=True
+        content=[TextContent(type="text", text="error message")], is_error=True
     )
 
     with pytest.raises(ToolException) as exc_info:
@@ -135,8 +135,8 @@ def test_convert_with_structured_content():
     """Test that structuredContent is returned as MCPToolArtifact."""
     result = CallToolResult(
         content=[TextContent(type="text", text="text result")],
-        isError=False,
-        structuredContent={"key": "value", "nested": {"data": 123}},
+        is_error=False,
+        structured_content={"key": "value", "nested": {"data": 123}},
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -151,9 +151,9 @@ def test_convert_image_content():
     """Test ImageContent conversion to LangChain image block."""
     result = CallToolResult(
         content=[
-            ImageContent(type="image", mimeType="image/jpeg", data="jpeg_base64_data")
+            ImageContent(type="image", mime_type="image/jpeg", data="jpeg_base64_data")
         ],
-        isError=False,
+        is_error=False,
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -178,10 +178,10 @@ def test_convert_resource_link():
                 type="resource_link",
                 uri="file:///path/to/document.pdf",
                 name="document.pdf",
-                mimeType="application/pdf",
+                mime_type="application/pdf",
             )
         ],
-        isError=False,
+        is_error=False,
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -205,10 +205,10 @@ def test_convert_resource_link_image():
                 type="resource_link",
                 uri="https://example.com/photo.png",
                 name="photo.png",
-                mimeType="image/png",
+                mime_type="image/png",
             )
         ],
-        isError=False,
+        is_error=False,
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -232,10 +232,10 @@ def test_convert_resource_link_image_jpeg():
                 type="resource_link",
                 uri="file:///photos/vacation.jpg",
                 name="vacation.jpg",
-                mimeType="image/jpeg",
+                mime_type="image/jpeg",
             )
         ],
-        isError=False,
+        is_error=False,
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -259,10 +259,10 @@ def test_convert_resource_link_text():
                 type="resource_link",
                 uri="file:///docs/readme.txt",
                 name="readme.txt",
-                mimeType="text/plain",
+                mime_type="text/plain",
             )
         ],
-        isError=False,
+        is_error=False,
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -289,7 +289,7 @@ def test_convert_resource_link_no_mime_type():
                 name="unknown",
             )
         ],
-        isError=False,
+        is_error=False,
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -313,11 +313,11 @@ def test_convert_embedded_resource_blob_image():
                 resource=BlobResourceContents(
                     uri="resource://image",
                     blob="png_base64_data",
-                    mimeType="image/png",
+                    mime_type="image/png",
                 ),
             )
         ],
-        isError=False,
+        is_error=False,
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -342,11 +342,11 @@ def test_convert_embedded_resource_blob_file():
                 resource=BlobResourceContents(
                     uri="resource://data",
                     blob="pdf_base64_data",
-                    mimeType="application/pdf",
+                    mime_type="application/pdf",
                 ),
             )
         ],
-        isError=False,
+        is_error=False,
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -365,8 +365,8 @@ def test_convert_embedded_resource_blob_file():
 def test_convert_audio_content_raises():
     """Test that AudioContent raises NotImplementedError."""
     result = CallToolResult(
-        content=[AudioContent(type="audio", mimeType="audio/wav", data="audio_data")],
-        isError=False,
+        content=[AudioContent(type="audio", mime_type="audio/wav", data="audio_data")],
+        is_error=False,
     )
 
     with pytest.raises(NotImplementedError) as exc_info:
@@ -381,10 +381,10 @@ def test_convert_mixed_content_with_structured_content():
     result = CallToolResult(
         content=[
             TextContent(type="text", text="Here's the analysis"),
-            ImageContent(type="image", mimeType="image/png", data="chart_data"),
+            ImageContent(type="image", mime_type="image/png", data="chart_data"),
         ],
-        isError=False,
-        structuredContent={"analysis": {"score": 0.95, "confidence": "high"}},
+        is_error=False,
+        structured_content={"analysis": {"score": 0.95, "confidence": "high"}},
     )
 
     content, artifact = _convert_call_tool_result(result)
@@ -417,13 +417,13 @@ async def test_convert_mcp_tool_to_langchain_tool():
     session = AsyncMock()
     session.call_tool.return_value = CallToolResult(
         content=[TextContent(type="text", text="tool result")],
-        isError=False,
+        is_error=False,
     )
 
     mcp_tool = MCPTool(
         name="test_tool",
         description="Test tool description",
-        inputSchema=tool_input_schema,
+        input_schema=tool_input_schema,
     )
 
     # Convert MCP tool to LangChain tool
@@ -468,15 +468,15 @@ async def test_load_mcp_tools():
         MCPTool(
             name="tool1",
             description="Tool 1 description",
-            inputSchema=tool_input_schema,
+            input_schema=tool_input_schema,
         ),
         MCPTool(
             name="tool2",
             description="Tool 2 description",
-            inputSchema=tool_input_schema,
+            input_schema=tool_input_schema,
         ),
     ]
-    session.list_tools.return_value = MagicMock(tools=mcp_tools, nextCursor=None)
+    session.list_tools.return_value = MagicMock(tools=mcp_tools, next_cursor=None)
 
     # Mock call_tool to return different results for different tools
     async def mock_call_tool(tool_name, arguments, progress_callback=None):
@@ -485,11 +485,11 @@ async def test_load_mcp_tools():
                 content=[
                     TextContent(type="text", text=f"tool1 result with {arguments}")
                 ],
-                isError=False,
+                is_error=False,
             )
         return CallToolResult(
             content=[TextContent(type="text", text=f"tool2 result with {arguments}")],
-            isError=False,
+            is_error=False,
         )
 
     session.call_tool.side_effect = mock_call_tool
@@ -544,14 +544,14 @@ _EMPTY_ERROR_MESSAGE = "MCP tool returned an error with empty content."
 
 
 async def test_mcp_tool_error_returns_failed_tool_message():
-    """isError=True is surfaced as ToolMessage(status='error'), not raised."""
+    """is_error=True is surfaced as ToolMessage(status='error'), not raised."""
     session = AsyncMock()
     session.call_tool.return_value = CallToolResult(
         content=[TextContent(type="text", text="project not found")],
-        isError=True,
+        is_error=True,
     )
     mcp_tool = MCPTool(
-        name="lookup", description="lookup", inputSchema=_TOOL_INPUT_SCHEMA
+        name="lookup", description="lookup", input_schema=_TOOL_INPUT_SCHEMA
     )
 
     lc_tool = convert_mcp_tool_to_langchain_tool(session, mcp_tool)
@@ -567,14 +567,14 @@ async def test_mcp_tool_error_returns_failed_tool_message():
 
 
 async def test_mcp_tool_success_returns_successful_tool_message():
-    """isError=False still returns a successful ToolMessage."""
+    """is_error=False still returns a successful ToolMessage."""
     session = AsyncMock()
     session.call_tool.return_value = CallToolResult(
         content=[TextContent(type="text", text="ok")],
-        isError=False,
+        is_error=False,
     )
     mcp_tool = MCPTool(
-        name="lookup", description="lookup", inputSchema=_TOOL_INPUT_SCHEMA
+        name="lookup", description="lookup", input_schema=_TOOL_INPUT_SCHEMA
     )
 
     lc_tool = convert_mcp_tool_to_langchain_tool(session, mcp_tool)
@@ -598,11 +598,11 @@ async def test_mcp_tool_success_returns_artifact_through_ainvoke():
     session = AsyncMock()
     session.call_tool.return_value = CallToolResult(
         content=[TextContent(type="text", text="ok")],
-        structuredContent={"result": "ok"},
-        isError=False,
+        structured_content={"result": "ok"},
+        is_error=False,
     )
     mcp_tool = MCPTool(
-        name="lookup", description="lookup", inputSchema=_TOOL_INPUT_SCHEMA
+        name="lookup", description="lookup", input_schema=_TOOL_INPUT_SCHEMA
     )
 
     lc_tool = convert_mcp_tool_to_langchain_tool(session, mcp_tool)
@@ -619,10 +619,10 @@ async def test_mcp_tool_error_raises_with_opt_out_flag():
     session = AsyncMock()
     session.call_tool.return_value = CallToolResult(
         content=[TextContent(type="text", text="project not found")],
-        isError=True,
+        is_error=True,
     )
     mcp_tool = MCPTool(
-        name="lookup", description="lookup", inputSchema=_TOOL_INPUT_SCHEMA
+        name="lookup", description="lookup", input_schema=_TOOL_INPUT_SCHEMA
     )
 
     lc_tool = convert_mcp_tool_to_langchain_tool(
@@ -636,14 +636,14 @@ async def test_mcp_tool_error_raises_with_opt_out_flag():
 async def test_transport_failure_still_raises():
     """Transport/session failures propagate, even with error handling enabled."""
     session = AsyncMock()
-    session.call_tool.side_effect = httpx.ConnectError("connection refused")
+    session.call_tool.side_effect = httpx2.ConnectError("connection refused")
     mcp_tool = MCPTool(
-        name="lookup", description="lookup", inputSchema=_TOOL_INPUT_SCHEMA
+        name="lookup", description="lookup", input_schema=_TOOL_INPUT_SCHEMA
     )
 
     lc_tool = convert_mcp_tool_to_langchain_tool(session, mcp_tool)
 
-    with pytest.raises(httpx.ConnectError):
+    with pytest.raises(httpx2.ConnectError):
         await lc_tool.ainvoke(_TOOL_CALL)
 
 
@@ -657,11 +657,11 @@ async def test_adapter_bug_still_raises():
     """
     session = AsyncMock()
     session.call_tool.return_value = CallToolResult(
-        content=[AudioContent(type="audio", mimeType="audio/wav", data="abc")],
-        isError=True,
+        content=[AudioContent(type="audio", mime_type="audio/wav", data="abc")],
+        is_error=True,
     )
     mcp_tool = MCPTool(
-        name="lookup", description="lookup", inputSchema=_TOOL_INPUT_SCHEMA
+        name="lookup", description="lookup", input_schema=_TOOL_INPUT_SCHEMA
     )
 
     lc_tool = convert_mcp_tool_to_langchain_tool(session, mcp_tool)
@@ -671,16 +671,16 @@ async def test_adapter_bug_still_raises():
 
 
 async def test_mcp_tool_error_empty_content_uses_fallback_message():
-    """isError=True with no content at all yields a minimal placeholder result.
+    """is_error=True with no content at all yields a minimal placeholder result.
 
     An empty `ToolMessage` is a fragile shape for some model providers, so the
     adapter substitutes one placeholder text block. This is the *only* case that
     synthesizes content; results with real blocks pass through untouched.
     """
     session = AsyncMock()
-    session.call_tool.return_value = CallToolResult(content=[], isError=True)
+    session.call_tool.return_value = CallToolResult(content=[], is_error=True)
     mcp_tool = MCPTool(
-        name="lookup", description="lookup", inputSchema=_TOOL_INPUT_SCHEMA
+        name="lookup", description="lookup", input_schema=_TOOL_INPUT_SCHEMA
     )
 
     # Observe the placeholder message on the raising (opt-out) path.
@@ -707,12 +707,12 @@ async def test_mcp_tool_error_preserves_non_text_content():
     session.call_tool.return_value = CallToolResult(
         content=[
             TextContent(type="text", text="render failed"),
-            ImageContent(type="image", mimeType="image/png", data="abc"),
+            ImageContent(type="image", mime_type="image/png", data="abc"),
         ],
-        isError=True,
+        is_error=True,
     )
     mcp_tool = MCPTool(
-        name="lookup", description="lookup", inputSchema=_TOOL_INPUT_SCHEMA
+        name="lookup", description="lookup", input_schema=_TOOL_INPUT_SCHEMA
     )
 
     lc_tool = convert_mcp_tool_to_langchain_tool(session, mcp_tool)
@@ -734,11 +734,11 @@ async def test_mcp_tool_error_non_text_only_passes_through():
     """
     session = AsyncMock()
     session.call_tool.return_value = CallToolResult(
-        content=[ImageContent(type="image", mimeType="image/png", data="abc")],
-        isError=True,
+        content=[ImageContent(type="image", mime_type="image/png", data="abc")],
+        is_error=True,
     )
     mcp_tool = MCPTool(
-        name="lookup", description="lookup", inputSchema=_TOOL_INPUT_SCHEMA
+        name="lookup", description="lookup", input_schema=_TOOL_INPUT_SCHEMA
     )
 
     lc_tool = convert_mcp_tool_to_langchain_tool(session, mcp_tool)
@@ -762,12 +762,15 @@ async def test_load_mcp_tools_threads_handle_tool_errors():
     session = AsyncMock()
     session.list_tools.return_value = MagicMock(
         tools=[
-            MCPTool(name="lookup", description="lookup", inputSchema=_TOOL_INPUT_SCHEMA)
+            MCPTool(
+                name="lookup", description="lookup",
+                input_schema=_TOOL_INPUT_SCHEMA,
+            )
         ],
-        nextCursor=None,
+        next_cursor=None,
     )
     session.call_tool.return_value = CallToolResult(
-        content=[TextContent(type="text", text="boom")], isError=True
+        content=[TextContent(type="text", text="boom")], is_error=True
     )
 
     # opt-out raises
@@ -823,11 +826,11 @@ async def test_multi_server_client_threads_handle_tool_errors():
 
 
 def _create_annotations_server():
-    server = FastMCP(port=8181)
+    server = MCPServer()
 
     @server.tool(
         annotations=ToolAnnotations(
-            title="Get Time", readOnlyHint=True, idempotentHint=False
+            title="Get Time", read_only_hint=True, idempotent_hint=False
         ),
     )
     def get_time() -> str:
@@ -876,10 +879,10 @@ async def test_load_mcp_tools_with_annotations(socket_enabled) -> None:
         assert tool.name == "get_time"
         assert tool.metadata == {
             "title": "Get Time",
-            "readOnlyHint": True,
-            "idempotentHint": False,
-            "destructiveHint": None,
-            "openWorldHint": None,
+            "read_only_hint": True,
+            "idempotent_hint": False,
+            "destructive_hint": None,
+            "open_world_hint": None,
         }
 
 
@@ -963,7 +966,7 @@ async def test_convert_langchain_tool_to_fastmcp_tool(tool_instance):
     }
 
     arguments = {"a": 1, "b": 2}
-    assert await fastmcp_tool.run(arguments=arguments) == 3
+    assert await fastmcp_tool.run(arguments=arguments, context=MagicMock()) == 3
 
 
 def test_convert_langchain_tool_to_fastmcp_tool_with_injection():
@@ -972,7 +975,7 @@ def test_convert_langchain_tool_to_fastmcp_tool_with_injection():
 
 
 def _create_status_server():
-    server = FastMCP(port=8182)
+    server = MCPServer()
 
     @server.tool()
     def get_status() -> str:
@@ -991,16 +994,16 @@ async def test_load_mcp_tools_with_custom_httpx_client_factory(socket_enabled) -
     # Custom httpx client factory
     def custom_httpx_client_factory(
         headers: dict[str, str] | None = None,
-        timeout: httpx.Timeout | None = None,
-        auth: httpx.Auth | None = None,
-    ) -> httpx.AsyncClient:
-        """Custom factory for creating httpx.AsyncClient with specific configuration."""
-        return httpx.AsyncClient(
+        timeout: httpx2.Timeout | None = None,
+        auth: httpx2.Auth | None = None,
+    ) -> httpx2.AsyncClient:
+        """Custom factory for creating httpx2.AsyncClient."""
+        return httpx2.AsyncClient(
             headers=headers,
-            timeout=timeout or httpx.Timeout(30.0),
+            timeout=timeout or httpx2.Timeout(30.0),
             auth=auth,
             # Custom configuration
-            limits=httpx.Limits(max_keepalive_connections=5, max_connections=10),
+            limits=httpx2.Limits(max_keepalive_connections=5, max_connections=10),
         )
 
     with run_streamable_http(_create_status_server, 8182):
@@ -1028,7 +1031,7 @@ async def test_load_mcp_tools_with_custom_httpx_client_factory(socket_enabled) -
 
 
 def _create_info_server():
-    server = FastMCP(port=8183)
+    server = MCPServer()
 
     @server.tool()
     def get_info() -> str:
@@ -1046,16 +1049,16 @@ async def test_load_mcp_tools_with_custom_httpx_client_factory_sse(
     # Custom httpx client factory
     def custom_httpx_client_factory(
         headers: dict[str, str] | None = None,
-        timeout: httpx.Timeout | None = None,
-        auth: httpx.Auth | None = None,
-    ) -> httpx.AsyncClient:
-        """Custom factory for creating httpx.AsyncClient with specific configuration."""
-        return httpx.AsyncClient(
+        timeout: httpx2.Timeout | None = None,
+        auth: httpx2.Auth | None = None,
+    ) -> httpx2.AsyncClient:
+        """Custom factory for creating httpx2.AsyncClient."""
+        return httpx2.AsyncClient(
             headers=headers,
-            timeout=timeout or httpx.Timeout(30.0),
+            timeout=timeout or httpx2.Timeout(30.0),
             auth=auth,
             # Custom configuration for SSE
-            limits=httpx.Limits(max_keepalive_connections=3, max_connections=5),
+            limits=httpx2.Limits(max_keepalive_connections=3, max_connections=5),
         )
 
     with run_streamable_http(_create_info_server, 8183):
@@ -1094,13 +1097,13 @@ async def test_convert_mcp_tool_metadata_variants():
 
     session = AsyncMock()
     session.call_tool.return_value = CallToolResult(
-        content=[TextContent(type="text", text="ok")], isError=False
+        content=[TextContent(type="text", text="ok")], is_error=False
     )
 
     mcp_tool_none = MCPTool(
         name="t_none",
         description="",
-        inputSchema=tool_input_schema,
+        input_schema=tool_input_schema,
     )
     lc_tool_none = convert_mcp_tool_to_langchain_tool(session, mcp_tool_none)
     assert lc_tool_none.metadata is None
@@ -1108,24 +1111,24 @@ async def test_convert_mcp_tool_metadata_variants():
     mcp_tool_ann = MCPTool(
         name="t_ann",
         description="",
-        inputSchema=tool_input_schema,
+        input_schema=tool_input_schema,
         annotations=ToolAnnotations(
-            title="Title", readOnlyHint=True, idempotentHint=False
+            title="Title", read_only_hint=True, idempotent_hint=False
         ),
     )
     lc_tool_ann = convert_mcp_tool_to_langchain_tool(session, mcp_tool_ann)
     assert lc_tool_ann.metadata == {
         "title": "Title",
-        "readOnlyHint": True,
-        "idempotentHint": False,
-        "destructiveHint": None,
-        "openWorldHint": None,
+        "read_only_hint": True,
+        "idempotent_hint": False,
+        "destructive_hint": None,
+        "open_world_hint": None,
     }
 
     mcp_tool_meta = MCPTool(
         name="t_meta",
         description="",
-        inputSchema=tool_input_schema,
+        input_schema=tool_input_schema,
         _meta={"source": "unit-test", "version": 1},
     )
     lc_tool_meta = convert_mcp_tool_to_langchain_tool(session, mcp_tool_meta)
@@ -1134,7 +1137,7 @@ async def test_convert_mcp_tool_metadata_variants():
     mcp_tool_both = MCPTool(
         name="t_both",
         description="",
-        inputSchema=tool_input_schema,
+        input_schema=tool_input_schema,
         annotations=ToolAnnotations(title="Both"),
         _meta={"flag": True},
     )
@@ -1142,16 +1145,16 @@ async def test_convert_mcp_tool_metadata_variants():
     lc_tool_both = convert_mcp_tool_to_langchain_tool(session, mcp_tool_both)
     assert lc_tool_both.metadata == {
         "title": "Both",
-        "readOnlyHint": None,
-        "idempotentHint": None,
-        "destructiveHint": None,
-        "openWorldHint": None,
+        "read_only_hint": None,
+        "idempotent_hint": None,
+        "destructive_hint": None,
+        "open_world_hint": None,
         "_meta": {"flag": True},
     }
 
 
 def _create_increment_server():
-    server = FastMCP(port=8183)
+    server = MCPServer()
 
     @server.tool()
     def increment(value: int) -> str:
@@ -1289,7 +1292,7 @@ async def test_mcp_tools_with_agent_and_command_interceptor(socket_enabled) -> N
 
 def _create_weather_search_server():
     """Create a weather server with a search tool."""
-    server = FastMCP(port=8185)
+    server = MCPServer()
 
     @server.tool()
     def search(query: str) -> str:
@@ -1301,7 +1304,7 @@ def _create_weather_search_server():
 
 def _create_flights_search_server():
     """Create a flights server with a search tool."""
-    server = FastMCP(port=8186)
+    server = MCPServer()
 
     @server.tool()
     def search(destination: str) -> str:

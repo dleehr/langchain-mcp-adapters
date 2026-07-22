@@ -2,8 +2,8 @@
 
 import pytest
 from langchain_core.messages import ToolMessage
-from mcp.server import FastMCP
-from mcp.types import (
+from mcp.server import MCPServer
+from mcp_types import (
     CallToolResult,
     TextContent,
 )
@@ -17,7 +17,7 @@ from tests.utils import IsLangChainID, run_streamable_http
 
 def _create_math_server(port: int = 8200):
     """Create a math server with add and multiply tools."""
-    server = FastMCP(port=port)
+    server = MCPServer()
 
     @server.tool()
     def add(a: int, b: int) -> int:
@@ -116,7 +116,7 @@ class TestInterceptorModifiesResponse:
 
             return CallToolResult(
                 content=modified_content,
-                isError=result.isError,
+                is_error=result.is_error,
             )
 
         with run_streamable_http(_create_math_server, 8203):
@@ -145,7 +145,7 @@ class TestInterceptorModifiesResponse:
             # Don't call handler, just return custom result
             return CallToolResult(
                 content=[TextContent(type="text", text="Custom tool response")],
-                isError=False,
+                is_error=False,
             )
 
         with run_streamable_http(_create_math_server, 8204):

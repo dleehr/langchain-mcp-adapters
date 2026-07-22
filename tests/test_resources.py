@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from langchain_core.documents.base import Blob
-from mcp.types import (
+from mcp_types import (
     BlobResourceContents,
     ListResourcesResult,
     ReadResourceResult,
@@ -22,7 +22,7 @@ from langchain_mcp_adapters.resources import (
 def test_convert_mcp_resource_to_langchain_blob_with_text():
     uri = "file:///test.txt"
     contents = TextResourceContents(
-        uri=uri, mimeType="text/plain", text="Hello, world!"
+        uri=uri, mime_type="text/plain", text="Hello, world!"
     )
 
     blob = convert_mcp_resource_to_langchain_blob(uri, contents)
@@ -38,7 +38,7 @@ def test_convert_mcp_resource_to_langchain_blob():
     original_data = b"binary-image-data"
     base64_blob = base64.b64encode(original_data).decode()
 
-    contents = BlobResourceContents(uri=uri, mimeType="image/png", blob=base64_blob)
+    contents = BlobResourceContents(uri=uri, mime_type="image/png", blob=base64_blob)
 
     blob = convert_mcp_resource_to_langchain_blob(uri, contents)
 
@@ -63,8 +63,8 @@ async def test_get_mcp_resource_with_contents():
     session.read_resource = AsyncMock(
         return_value=ReadResourceResult(
             contents=[
-                TextResourceContents(uri=uri, mimeType="text/plain", text="Content 1"),
-                TextResourceContents(uri=uri, mimeType="text/plain", text="Content 2"),
+                TextResourceContents(uri=uri, mime_type="text/plain", text="Content 1"),
+                TextResourceContents(uri=uri, mime_type="text/plain", text="Content 2"),
             ],
         ),
     )
@@ -87,10 +87,12 @@ async def test_get_mcp_resource_with_text_and_blob():
     session.read_resource = AsyncMock(
         return_value=ReadResourceResult(
             contents=[
-                TextResourceContents(uri=uri, mimeType="text/plain", text="Hello Text"),
+                TextResourceContents(
+                    uri=uri, mime_type="text/plain", text="Hello Text"
+                ),
                 BlobResourceContents(
                     uri=uri,
-                    mimeType="application/octet-stream",
+                    mime_type="application/octet-stream",
                     blob=base64_blob,
                 ),
             ],
@@ -132,14 +134,14 @@ async def test_load_mcp_resources_with_list_of_uris():
         ReadResourceResult(
             contents=[
                 TextResourceContents(
-                    uri=uri1, mimeType="text/plain", text="Content from test1"
+                    uri=uri1, mime_type="text/plain", text="Content from test1"
                 ),
             ],
         ),
         ReadResourceResult(
             contents=[
                 TextResourceContents(
-                    uri=uri2, mimeType="text/plain", text="Content from test2"
+                    uri=uri2, mime_type="text/plain", text="Content from test2"
                 ),
             ],
         ),
@@ -164,7 +166,7 @@ async def test_load_mcp_resources_with_single_uri_string():
         return_value=ReadResourceResult(
             contents=[
                 TextResourceContents(
-                    uri=uri, mimeType="text/plain", text="Content from test"
+                    uri=uri, mime_type="text/plain", text="Content from test"
                 ),
             ],
         ),
@@ -186,10 +188,10 @@ async def test_load_mcp_resources_with_all_resources():
         return_value=ListResourcesResult(
             resources=[
                 Resource(
-                    uri="file:///test1.txt", name="test1.txt", mimeType="text/plain"
+                    uri="file:///test1.txt", name="test1.txt", mime_type="text/plain"
                 ),
                 Resource(
-                    uri="file:///test2.txt", name="test2.txt", mimeType="text/plain"
+                    uri="file:///test2.txt", name="test2.txt", mime_type="text/plain"
                 ),
             ],
         ),
@@ -201,7 +203,7 @@ async def test_load_mcp_resources_with_all_resources():
             contents=[
                 TextResourceContents(
                     uri="file:///test1.txt",
-                    mimeType="text/plain",
+                    mime_type="text/plain",
                     text="Content from test1",
                 ),
             ],
@@ -210,7 +212,7 @@ async def test_load_mcp_resources_with_all_resources():
             contents=[
                 TextResourceContents(
                     uri="file:///test2.txt",
-                    mimeType="text/plain",
+                    mime_type="text/plain",
                     text="Content from test2",
                 ),
             ],
@@ -236,7 +238,7 @@ async def test_load_mcp_resources_with_error_handling():
         ReadResourceResult(
             contents=[
                 TextResourceContents(
-                    uri=uri1, mimeType="text/plain", text="Valid content"
+                    uri=uri1, mime_type="text/plain", text="Valid content"
                 )
             ],
         ),
@@ -260,7 +262,7 @@ async def test_load_mcp_resources_with_blob_content():
             contents=[
                 BlobResourceContents(
                     uri=uri,
-                    mimeType="application/octet-stream",
+                    mime_type="application/octet-stream",
                     blob=base64_blob,
                 ),
             ],

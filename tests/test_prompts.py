@@ -2,7 +2,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
-from mcp.types import (
+from mcp_types import (
     EmbeddedResource,
     ImageContent,
     PromptMessage,

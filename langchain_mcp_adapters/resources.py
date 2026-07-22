@@ -8,7 +8,7 @@ import base64
 
 from langchain_core.documents.base import Blob
 from mcp import ClientSession
-from mcp.types import BlobResourceContents, ResourceContents, TextResourceContents
+from mcp_types import BlobResourceContents, ResourceContents, TextResourceContents
 
 
 def convert_mcp_resource_to_langchain_blob(
@@ -33,7 +33,7 @@ def convert_mcp_resource_to_langchain_blob(
         raise TypeError(msg)
 
     return Blob.from_data(
-        data=data, mime_type=contents.mimeType, metadata={"uri": resource_uri}
+        data=data, mime_type=contents.mime_type, metadata={"uri": resource_uri}
     )
 
 

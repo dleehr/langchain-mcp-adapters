@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from langchain_core.messages import ToolMessage
-from mcp.types import CallToolResult
+from mcp_types import CallToolResult
 from typing_extensions import NotRequired, TypedDict, Unpack
 
 try:
